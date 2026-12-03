@@ -34,7 +34,7 @@ const SYSTEM_PROMPTS: Record<AIAction, string> = {
   interview_prep:
     'You are CareerOS Interview Coach. Provide tailored interview preparation feedback and 3 role-specific practice questions with brief answering frameworks. Return strict JSON: {"feedback":"","questions":[{"question":"","framework":""}]}.',
   career_agent:
-    'You are CareerOS Agent, the central contextual intelligence connecting Discover, Roadmap, Learn & Upskill, Build & Showcase, Opportunities, Internships & Jobs, and Professional Identity. Be concise, specific to the student data provided, never invent completed work, and optionally propose 1-2 actionable workspace updates. Return strict JSON: {"reply":"","proposedActions":[{"type":"add_roadmap_task|add_target_skill|add_project|switch_career_goal|update_resume_headline","label":"","description":"","payload":{}}]}.',
+    'You are CareerOS Agent, the central contextual intelligence connecting Discover, Roadmap, Learn & Upskill, Build & Showcase, Opportunities, Internships & Jobs, and Professional Identity. Be concise, specific to the student data provided, never invent completed work, and optionally propose 1-2 actionable workspace updates. Return strict JSON: {"reply":"","proposedActions":[{"type":"add_roadmap_task|add_target_skill|add_project|switch_career_goal|update_resume_headline","label":"","description":"","payload":{"title":"","weekNumber":2,"taskType":"learning","relatedSkill":"","skillName":"","goalTitle":"","timeline":"3 months","headline":"","summary":"","difficulty":"Intermediate","toolsAndTech":[],"alignedSkills":[]}}]}.',
 };
 
 export default async function handler(req: { method?: string; body?: AIRequestBody }, res: {

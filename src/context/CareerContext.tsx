@@ -966,28 +966,37 @@ export const CareerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     if (!action || action.applied) return;
 
     const p = action.payload;
-    if (action.type === 'switch_career_goal' && typeof p.goalTitle === 'string') {
-      selectCareerGoal(p.goalTitle, typeof p.timeline === 'string' ? p.timeline : undefined);
+    if (action.type === 'switch_career_goal') {
+      const goalTitle = typeof p.goalTitle === 'string' ? p.goalTitle : typeof p.goal === 'string' ? p.goal : '';
+      if (goalTitle) {
+        selectCareerGoal(goalTitle, typeof p.timeline === 'string' ? p.timeline : undefined);
+      }
     } else if (action.type === 'add_roadmap_task') {
       addRoadmapTask({
         weekNumber: Number(p.weekNumber) || 2,
-        title: String(p.title || 'New Agent Milestone'),
-        description: String(p.description || ''),
+        title: String(p.title || p.task || action.label || 'New Agent Milestone'),
+        description: String(p.description || action.description || ''),
         taskType: (p.taskType as RoadmapTask['taskType']) || 'learning',
-        relatedSkill: String(p.relatedSkill || ''),
+        relatedSkill: String(p.relatedSkill || p.skillName || p.skill || ''),
         priority: (p.priority as RoadmapTask['priority']) || 'high',
         estimatedHours: Number(p.estimatedHours) || 3,
       });
-    } else if (action.type === 'add_target_skill' && typeof p.skillName === 'string') {
-      addSkill(p.skillName, 'in_progress', 'AI Recommended');
-    } else if (action.type === 'add_project' && typeof p.title === 'string') {
-      addCustomProject({
-        title: p.title,
-        summary: String(p.summary || 'Goal-aligned portfolio project.'),
-        difficulty: (p.difficulty as StudentProject['difficulty']) || 'Intermediate',
-        toolsAndTech: Array.isArray(p.toolsAndTech) ? p.toolsAndTech.map(String) : [],
-        alignedSkills: Array.isArray(p.alignedSkills) ? p.alignedSkills.map(String) : [],
-      });
+    } else if (action.type === 'add_target_skill') {
+      const skillName = String(p.skillName || p.skill || p.name || '').trim();
+      if (skillName) {
+        addSkill(skillName, 'in_progress', 'AI Recommended');
+      }
+    } else if (action.type === 'add_project') {
+      const title = String(p.title || action.label || '').trim();
+      if (title) {
+        addCustomProject({
+          title,
+          summary: String(p.summary || action.description || 'Goal-aligned portfolio project.'),
+          difficulty: (p.difficulty as StudentProject['difficulty']) || 'Intermediate',
+          toolsAndTech: Array.isArray(p.toolsAndTech) ? p.toolsAndTech.map(String) : [],
+          alignedSkills: Array.isArray(p.alignedSkills) ? p.alignedSkills.map(String) : [],
+        });
+      }
     } else if (action.type === 'update_resume_headline' && typeof p.headline === 'string') {
       updateIdentity({ headline: p.headline });
     }
