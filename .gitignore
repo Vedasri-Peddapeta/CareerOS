@@ -1,0 +1,17 @@
+# Dependencies & Build Outputs
+node_modules/
+dist/
+dist-ssr/
+*.local
+*.tsbuildinfo
+
+# Environment Variables (never commit real secrets)
+.env
+.env.*
+!.env.example
+
+# Vercel & Editor / OS Files
+.vercel/
+.DS_Store
+Thumbs.db
+*.log
