@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Briefcase,
   CheckCircle2,
@@ -16,10 +16,20 @@ import { evaluateInterviewAnswer } from '../lib/aiService';
 import { computeInternshipMatch } from '../lib/careerEngine';
 import { ApplicationStatus, InternshipListing, InterviewEvaluation } from '../types/career';
 
+interface SpeechRecognitionResultItem {
+  isFinal?: boolean;
+  0: { transcript: string };
+}
+
 interface BrowserSpeechRecognition {
   lang: string;
+  continuous: boolean;
   interimResults: boolean;
-  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  maxAlternatives: number;
+  onresult: ((event: {
+    resultIndex?: number;
+    results: ArrayLike<SpeechRecognitionResultItem>;
+  }) => void) | null;
   onerror: (() => void) | null;
   onend: (() => void) | null;
   start: () => void;
@@ -48,6 +58,14 @@ export const InternshipsPage: React.FC = () => {
   const [evalIsDemo, setEvalIsDemo] = useState(false);
   const [listening, setListening] = useState(false);
   const [voiceNote, setVoiceNote] = useState<string | null>(null);
+  const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
+  const baseDraftRef = useRef('');
+
+  useEffect(() => {
+    return () => {
+      recognitionRef.current?.stop();
+    };
+  }, []);
 
   const matchedJobs = useMemo(() => {
     return state.internships
@@ -243,7 +261,11 @@ export const InternshipsPage: React.FC = () => {
               </div>
               <button
                 type="button"
-                onClick={() => setPrepJob(null)}
+                onClick={() => {
+                  recognitionRef.current?.stop();
+                  setListening(false);
+                  setPrepJob(null);
+                }}
                 className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
               >
                 <X className="h-5 w-5" />
@@ -288,6 +310,12 @@ export const InternshipsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => {
+                    if (listening && recognitionRef.current) {
+                      recognitionRef.current.stop();
+                      setListening(false);
+                      return;
+                    }
+
                     const win = window as unknown as {
                       SpeechRecognition?: new () => BrowserSpeechRecognition;
                       webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
@@ -298,18 +326,43 @@ export const InternshipsPage: React.FC = () => {
                       return;
                     }
                     setVoiceNote(null);
+                    recognitionRef.current?.stop();
+                    baseDraftRef.current = answerDraft.trimEnd();
+
                     const rec = new SpeechCtor();
                     rec.lang = 'en-US';
+                    rec.continuous = false;
                     rec.interimResults = false;
+                    rec.maxAlternatives = 1;
+
                     rec.onresult = (event) => {
-                      const transcript = event.results[0]?.[0]?.transcript || '';
-                      setAnswerDraft((prev) => (prev ? `${prev} ${transcript}` : transcript));
+                      const chunks: string[] = [];
+                      for (let i = 0; i < event.results.length; i++) {
+                        const res = event.results[i];
+                        if (res?.isFinal === false) continue;
+                        const text = res?.[0]?.transcript?.trim();
+                        if (text && chunks[chunks.length - 1] !== text) {
+                          chunks.push(text);
+                        }
+                      }
+                      const spoken = chunks.join(' ').trim();
+                      if (!spoken) return;
+                      const base = baseDraftRef.current;
+                      setAnswerDraft(base ? `${base} ${spoken}` : spoken);
                     };
+
                     rec.onerror = () => {
                       setListening(false);
+                      recognitionRef.current = null;
                       setVoiceNote('Microphone access unavailable or cancelled.');
                     };
-                    rec.onend = () => setListening(false);
+
+                    rec.onend = () => {
+                      setListening(false);
+                      recognitionRef.current = null;
+                    };
+
+                    recognitionRef.current = rec;
                     setListening(true);
                     rec.start();
                   }}
@@ -434,7 +487,11 @@ export const InternshipsPage: React.FC = () => {
             <div className="mt-5 flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setPrepJob(null)}
+                onClick={() => {
+                  recognitionRef.current?.stop();
+                  setListening(false);
+                  setPrepJob(null);
+                }}
                 className="btn-secondary text-xs"
               >
                 Close
