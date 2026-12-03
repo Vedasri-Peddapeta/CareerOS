@@ -62,7 +62,7 @@ export default async function handler(req: { method?: string; body?: AIRequestBo
 
   try {
     const ai = new GoogleGenAI({ apiKey });
-    const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+    const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 
     const userContent = JSON.stringify({
       instruction: body.prompt || 'Generate structured CareerOS guidance for this student.',

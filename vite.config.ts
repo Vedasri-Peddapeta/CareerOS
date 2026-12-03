@@ -41,7 +41,7 @@ function localAiMiddlewarePlugin(): Plugin {
             };
 
             const ai = new GoogleGenAI({ apiKey });
-            const model = env.GEMINI_MODEL || process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+            const model = env.GEMINI_MODEL || process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 
             const response = await ai.models.generateContent({
               model,
