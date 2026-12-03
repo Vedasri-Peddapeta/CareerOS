@@ -3,14 +3,28 @@ import {
   Briefcase,
   CheckCircle2,
   Info,
+  Loader2,
   MessageSquareText,
+  Mic,
+  MicOff,
   Search,
   Sparkles,
   X,
 } from 'lucide-react';
 import { useCareer } from '../context/CareerContext';
+import { evaluateInterviewAnswer } from '../lib/aiService';
 import { computeInternshipMatch } from '../lib/careerEngine';
-import { ApplicationStatus, InternshipListing } from '../types/career';
+import { ApplicationStatus, InternshipListing, InterviewEvaluation } from '../types/career';
+
+interface BrowserSpeechRecognition {
+  lang: string;
+  interimResults: boolean;
+  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
 
 const STATUS_OPTIONS: Array<{ value: ApplicationStatus; label: string }> = [
   { value: 'saved', label: 'Saved' },
@@ -27,6 +41,13 @@ export const InternshipsPage: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<'all' | ApplicationStatus>('all');
   const [prepJob, setPrepJob] = useState<InternshipListing | null>(null);
   const [noteDraft, setNoteDraft] = useState('');
+  const [selectedQuestionIdx, setSelectedQuestionIdx] = useState(0);
+  const [answerDraft, setAnswerDraft] = useState('');
+  const [evalBusy, setEvalBusy] = useState(false);
+  const [evaluation, setEvaluation] = useState<InterviewEvaluation | null>(null);
+  const [evalIsDemo, setEvalIsDemo] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [voiceNote, setVoiceNote] = useState<string | null>(null);
 
   const matchedJobs = useMemo(() => {
     return state.internships
@@ -155,11 +176,15 @@ export const InternshipsPage: React.FC = () => {
                   onClick={() => {
                     setPrepJob(job);
                     setNoteDraft(job.notes || '');
+                    setSelectedQuestionIdx(0);
+                    setAnswerDraft('');
+                    setEvaluation(null);
+                    setVoiceNote(null);
                   }}
                   className="btn-primary px-3 py-2 text-xs"
                 >
                   <MessageSquareText className="h-3.5 w-3.5" />
-                  Interview Prep & Notes
+                  AI Interview Coach & Notes
                 </button>
               </div>
             </div>
@@ -226,18 +251,159 @@ export const InternshipsPage: React.FC = () => {
             </div>
 
             <div className="mt-4 space-y-3">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-[#64748B]">
-                Likely Interview Questions
-              </h3>
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#64748B]">
+                  1. Pick a Practice Question
+                </h3>
+                <span className="text-[11px] text-[#6657D9] font-medium">
+                  AI Mock Interview Evaluator
+                </span>
+              </div>
               {prepJob.interviewQuestions.map((q, idx) => (
-                <div
+                <button
                   key={idx}
-                  className="rounded-xl border border-slate-200 bg-[#F8FAFC] p-3 text-xs text-[#172033]"
+                  type="button"
+                  onClick={() => {
+                    setSelectedQuestionIdx(idx);
+                    setEvaluation(null);
+                  }}
+                  className={`w-full rounded-xl border p-3 text-left text-xs transition-all ${
+                    selectedQuestionIdx === idx
+                      ? 'border-[#6657D9] bg-[#F3F1FD]/60 text-[#172033]'
+                      : 'border-slate-200 bg-[#F8FAFC] text-[#172033] hover:border-[#8B7CF6]'
+                  }`}
                 >
                   <span className="font-bold text-[#6657D9]">Q{idx + 1}. </span>
                   {q}
-                </div>
+                </button>
               ))}
+            </div>
+
+            {/* Interactive Answer & Voice Input + AI Evaluation */}
+            <div className="mt-4 rounded-xl border border-slate-200 bg-[#F8FAFC] p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="text-xs font-bold text-[#172033]">
+                  2. Practice Your Answer (Type or Speak)
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const win = window as unknown as {
+                      SpeechRecognition?: new () => BrowserSpeechRecognition;
+                      webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
+                    };
+                    const SpeechCtor = win.SpeechRecognition || win.webkitSpeechRecognition;
+                    if (!SpeechCtor) {
+                      setVoiceNote('Voice dictation is not supported in this browser; please type your answer.');
+                      return;
+                    }
+                    setVoiceNote(null);
+                    const rec = new SpeechCtor();
+                    rec.lang = 'en-US';
+                    rec.interimResults = false;
+                    rec.onresult = (event) => {
+                      const transcript = event.results[0]?.[0]?.transcript || '';
+                      setAnswerDraft((prev) => (prev ? `${prev} ${transcript}` : transcript));
+                    };
+                    rec.onerror = () => {
+                      setListening(false);
+                      setVoiceNote('Microphone access unavailable or cancelled.');
+                    };
+                    rec.onend = () => setListening(false);
+                    setListening(true);
+                    rec.start();
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${
+                    listening
+                      ? 'border-rose-300 bg-rose-50 text-rose-700'
+                      : 'border-slate-200 bg-white text-[#172033] hover:border-[#6657D9]'
+                  }`}
+                >
+                  {listening ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5 text-[#6657D9]" />}
+                  {listening ? 'Listening…' : 'Speak Answer'}
+                </button>
+              </div>
+
+              {voiceNote && <p className="text-[11px] text-amber-700">{voiceNote}</p>}
+
+              <textarea
+                rows={3}
+                value={answerDraft}
+                onChange={(e) => setAnswerDraft(e.target.value)}
+                placeholder="Draft your STAR / structured answer here..."
+                className="input-field bg-white text-xs"
+              />
+
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  disabled={!answerDraft.trim() || evalBusy}
+                  onClick={async () => {
+                    setEvalBusy(true);
+                    try {
+                      const qText = prepJob.interviewQuestions[selectedQuestionIdx] || '';
+                      const res = await evaluateInterviewAnswer(
+                        prepJob.roleTitle,
+                        prepJob.company,
+                        qText,
+                        answerDraft,
+                        state
+                      );
+                      setEvaluation(res.data);
+                      setEvalIsDemo(res.isDemoResponse);
+                    } finally {
+                      setEvalBusy(false);
+                    }
+                  }}
+                  className="btn-primary px-3.5 py-1.5 text-xs"
+                >
+                  {evalBusy ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Sparkles className="h-3.5 w-3.5" />
+                  )}
+                  Evaluate Answer with AI
+                </button>
+              </div>
+
+              {evaluation && (
+                <div className="rounded-xl border border-[#8B7CF6]/35 bg-white p-3.5 space-y-2.5 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-[#172033]">AI Coaching Feedback</span>
+                    <span className="rounded-full bg-[#F3F1FD] px-2.5 py-0.5 font-extrabold text-[#6657D9]">
+                      Score: {evaluation.score}/10
+                    </span>
+                  </div>
+                  <p className="text-[#64748B]">{evaluation.feedback}</p>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <div className="rounded-lg bg-emerald-50/70 p-2.5">
+                      <p className="font-semibold text-emerald-800">What Worked</p>
+                      <ul className="mt-1 list-disc pl-4 text-slate-700 space-y-0.5">
+                        {evaluation.strengths.map((s, i) => (
+                          <li key={i}>{s}</li>
+                        ))}
+                      </ul>
+                    </div>
+                    <div className="rounded-lg bg-amber-50/70 p-2.5">
+                      <p className="font-semibold text-amber-800">Missing Signal</p>
+                      <ul className="mt-1 list-disc pl-4 text-slate-700 space-y-0.5">
+                        {evaluation.missingSignal.map((m, i) => (
+                          <li key={i}>{m}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                  <div className="rounded-lg bg-[#F8FAFC] p-2.5">
+                    <p className="font-semibold text-[#6657D9]">Upgraded Example Answer</p>
+                    <p className="mt-1 text-[#172033] leading-relaxed">{evaluation.improvedAnswer}</p>
+                  </div>
+                  {evalIsDemo && (
+                    <p className="text-[10px] text-[#64748B]">
+                      Demonstration evaluator response (live Gemini is used automatically when /api/ai responds).
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
 
             <div className="mt-4 rounded-xl border border-[#8B7CF6]/30 bg-[#F5F3FF]/70 p-3.5 text-xs">

@@ -3,7 +3,7 @@ import {
   CAREER_BLUEPRINTS,
   PROJECT_TEMPLATES,
 } from '../data/careerCatalog';
-import { createInitialDemoState } from '../data/demoStudent';
+import { createDemoStateForPersona, createInitialDemoState } from '../data/demoStudent';
 import { askCareerAgent } from '../lib/aiService';
 import {
   buildTailoredResources,
@@ -18,10 +18,12 @@ import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import {
   AchievementItem,
   ApplicationStatus,
+  AptitudeResult,
   CareerDNA,
   CareerGapRadarData,
   CareerOSState,
   DailyPriorityAction,
+  EducationStage,
   LearningResource,
   ProfessionalIdentity,
   ResumeExperience,
@@ -38,6 +40,7 @@ const STORAGE_KEY = 'careeros_state_v1';
 export interface OnboardingPayload {
   fullName: string;
   email: string;
+  educationStage: EducationStage;
   college: string;
   degree: string;
   academicStream: StudentProfile['academicStream'];
@@ -63,7 +66,9 @@ interface CareerContextValue {
   toastMessage: string | null;
   clearToast: () => void;
   // Auth & Onboarding
-  enterDemoMode: () => void;
+  enterDemoMode: (personaId?: string) => void;
+  switchDemoPersona: (personaId: string) => void;
+  saveAptitudeResult: (result: AptitudeResult) => void;
   startOnboardingFlow: (prefill?: { fullName?: string; email?: string }) => void;
   completeOnboarding: (payload: OnboardingPayload) => void;
   signInWithEmail: (email: string, password: string) => Promise<{ error?: string }>;
@@ -206,10 +211,27 @@ export const CareerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const careerGapRadar = useMemo(() => computeCareerGapRadar(state), [state]);
   const dailyPriorities = useMemo(() => computeDailyPriorities(state), [state]);
 
-  const enterDemoMode = () => {
-    const fresh = createInitialDemoState();
+  const enterDemoMode = (personaId = 'ananya') => {
+    const fresh = createDemoStateForPersona(personaId);
     setState({ ...fresh, authenticated: true, mode: 'demo' });
-    notify('Demo Mode active — exploring Ananya Sharma’s Commerce & Analytics profile.');
+    notify(`Demo Mode active — exploring ${fresh.profile.fullName} (${fresh.profile.educationStage}).`);
+  };
+
+  const switchDemoPersona = (personaId: string) => {
+    const fresh = createDemoStateForPersona(personaId);
+    setState({ ...fresh, authenticated: true, mode: 'demo' });
+    notify(`Switched demo journey to ${fresh.profile.fullName} (${fresh.profile.educationStage}).`);
+  };
+
+  const saveAptitudeResult = (result: AptitudeResult) => {
+    setState((prev) => ({
+      ...prev,
+      profile: {
+        ...prev.profile,
+        aptitudeResult: result,
+      },
+    }));
+    notify(`Aptitude profile saved: ${result.dominantTrait} + ${result.secondaryTrait}.`);
   };
 
   const startOnboardingFlow = (prefill?: { fullName?: string; email?: string }) => {
@@ -242,8 +264,19 @@ export const CareerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         ...prev.profile,
         fullName: payload.fullName.trim() || 'Student',
         email: payload.email.trim() || prev.profile.email,
-        college: payload.college.trim() || 'University Campus',
-        degree: payload.degree.trim() || 'Undergraduate Degree',
+        educationStage: payload.educationStage,
+        college:
+          payload.college.trim() ||
+          (payload.educationStage === 'Class 10' || payload.educationStage === 'Class 11-12 (Intermediate)'
+            ? 'Secondary / Junior College'
+            : 'University Campus'),
+        degree:
+          payload.degree.trim() ||
+          (payload.educationStage === 'Class 10'
+            ? 'Class 10 Stream Exploration'
+            : payload.educationStage === 'Class 11-12 (Intermediate)'
+            ? 'Class 11–12 Intermediate'
+            : 'Undergraduate Degree'),
         academicStream: payload.academicStream,
         branch: payload.branch.trim() || payload.academicStream,
         currentYear: payload.currentYear,
@@ -1027,6 +1060,8 @@ export const CareerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         toastMessage,
         clearToast: () => setToastMessage(null),
         enterDemoMode,
+        switchDemoPersona,
+        saveAptitudeResult,
         startOnboardingFlow,
         completeOnboarding,
         signInWithEmail,

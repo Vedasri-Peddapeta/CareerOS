@@ -10,6 +10,7 @@ import {
   User,
 } from 'lucide-react';
 import { useCareer } from '../context/CareerContext';
+import { DEMO_PERSONAS } from '../data/demoStudent';
 import { isSupabaseConfigured } from '../lib/supabase';
 
 export const WelcomeAuthPage: React.FC = () => {
@@ -62,7 +63,7 @@ export const WelcomeAuthPage: React.FC = () => {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={enterDemoMode}
+              onClick={() => enterDemoMode('ananya')}
               className="btn-secondary text-xs sm:text-sm"
             >
               Instant Demo Mode
@@ -84,13 +85,13 @@ export const WelcomeAuthPage: React.FC = () => {
           <div className="lg:col-span-7 space-y-6">
             <div className="inline-flex items-center gap-2 rounded-full border border-[#8B7CF6]/30 bg-[#F3F1FD] px-3.5 py-1 text-xs font-semibold text-[#6657D9]">
               <Sparkles className="h-3.5 w-3.5" />
-              Built for Engineering, Management, Commerce, Arts & Science Students
+              From Class 10 Stream Selection to College Internships & First Job
             </div>
 
             <h1 className="text-3xl font-extrabold tracking-tight text-[#172033] sm:text-5xl sm:leading-[1.12]">
               One connected ecosystem for your{' '}
               <span className="bg-gradient-to-r from-[#6657D9] to-[#8B7CF6] bg-clip-text text-transparent">
-                entire college career journey.
+                entire career journey.
               </span>
             </h1>
 
@@ -101,22 +102,37 @@ export const WelcomeAuthPage: React.FC = () => {
             </p>
 
             {/* Primary Demo CTA */}
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <button
-                type="button"
-                onClick={enterDemoMode}
-                className="btn-primary px-6 py-3 text-sm"
-              >
-                Explore Live Demo Workspace
-                <ArrowRight className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => startOnboardingFlow()}
-                className="btn-secondary px-6 py-3 text-sm"
-              >
-                Build My Career DNA
-              </button>
+            <div className="space-y-2.5 pt-1">
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => enterDemoMode('ananya')}
+                  className="btn-primary px-6 py-3 text-sm"
+                >
+                  Explore Live Demo Workspace
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => startOnboardingFlow()}
+                  className="btn-secondary px-6 py-3 text-sm"
+                >
+                  Build My Career DNA
+                </button>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="font-medium text-[#64748B]">Jump to student journey:</span>
+                {DEMO_PERSONAS.map((persona) => (
+                  <button
+                    key={persona.id}
+                    type="button"
+                    onClick={() => enterDemoMode(persona.id)}
+                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#172033] hover:border-[#6657D9] hover:text-[#6657D9]"
+                  >
+                    {persona.stageTag}: {persona.label.split(' ')[0]}
+                  </button>
+                ))}
+              </div>
             </div>
 
             {/* 3 Feature Highlights */}
@@ -298,7 +314,7 @@ export const WelcomeAuthPage: React.FC = () => {
                 Judges & reviewers: click{' '}
                 <button
                   type="button"
-                  onClick={enterDemoMode}
+                  onClick={() => enterDemoMode('ananya')}
                   className="font-semibold text-[#6657D9] hover:underline"
                 >
                   Instant Demo Mode

@@ -6,6 +6,7 @@ import {
 import {
   AgentMessage,
   CareerOSState,
+  InterviewEvaluation,
   ProposedAgentAction,
 } from '../types/career';
 
@@ -134,6 +135,29 @@ function buildDemoAgentResponse(
   const completedProjects = state.projects.filter((p) => p.status === 'completed');
   const activeProject = state.projects.find((p) => p.status === 'in_progress');
   const firstMissing = radar.missingSkills[0] || 'SQL';
+
+  if (q.includes('class 10') || q.includes('stream') || q.includes('which subject')) {
+    return {
+      reply: `Choosing a stream after Class 10 shouldn't lock you into one rigid box — focus on **optionality**:\n\n• **Science (MPC):** Keeps Engineering, Data Science, Architecture, Finance, and Product all open.\n• **Commerce + Applied Math:** Great for Finance, Business Analytics, Economics, and Management.\n• **Arts / Humanities + Math or Design:** Ideal for UX Research, Law, Policy, Psychology, and Media.\n\nTake the **5-Question Aptitude Quiz** in **Discover** to match your natural problem-solving traits, or add a stream-exploration milestone to your roadmap!`,
+      proposedActions: [
+        {
+          id: `act-${Date.now()}-stream`,
+          type: 'add_roadmap_task',
+          label: 'Add Stream Comparison Task',
+          description: 'Adds a Week 1 milestone to compare Class 11–12 streams using Discover.',
+          payload: {
+            weekNumber: 1,
+            title: 'Compare Top 2 Streams via CareerOS Stream Explorer & Aptitude Quiz',
+            description: 'Review subject combinations and talk to 1 senior student from each stream.',
+            taskType: 'milestone',
+            relatedSkill: 'Product Discovery',
+            priority: 'high',
+            estimatedHours: 2,
+          },
+        },
+      ],
+    };
+  }
 
   if (q.includes('data analyst')) {
     return {
@@ -364,6 +388,56 @@ export async function generateResumeImprovement(state: CareerOSState): Promise<
           : `Complete an active project in Build & Showcase so your resume shows applied proof, not only coursework.`,
         `Align your LinkedIn headline and About summary with "${state.careerGoal.title}" keywords.`,
       ],
+    },
+  };
+}
+
+export async function evaluateInterviewAnswer(
+  roleTitle: string,
+  company: string,
+  question: string,
+  answer: string,
+  state: CareerOSState
+): Promise<AIResult<InterviewEvaluation>> {
+  const prompt = JSON.stringify({
+    roleTitle,
+    company,
+    question,
+    studentAnswer: answer,
+    instruction:
+      'Score the student answer from 1 to 10 for clarity, role relevance, and concrete evidence. Return strengths, missingSignal, improvedAnswer, and feedback.',
+  });
+
+  const serverRes = await callServerAI<InterviewEvaluation>('interview_prep', state, prompt);
+  if (serverRes.configured && serverRes.data && typeof serverRes.data.score === 'number') {
+    return { data: serverRes.data, isDemoResponse: false };
+  }
+
+  const wordCount = answer.trim().split(/\s+/).filter(Boolean).length;
+  const hasMetric = /\d+|%|hours|week|students|users|impact/i.test(answer);
+  const score = Math.min(9, Math.max(4, (wordCount >= 35 ? 6 : 4) + (hasMetric ? 2 : 0)));
+
+  return {
+    isDemoResponse: true,
+    error: serverRes.error,
+    data: {
+      score,
+      strengths: [
+        wordCount >= 25
+          ? 'Clear narrative structure addressing the prompt directly.'
+          : 'Concise initial framing — good starting point to expand with specifics.',
+        hasMetric
+          ? 'Includes concrete numbers or measurable impact.'
+          : `Connects to your ${state.profile.academicStream} background.`,
+      ],
+      missingSignal: [
+        !hasMetric
+          ? 'Add at least one quantified result (e.g., dataset size, time saved, or % change).'
+          : 'Explicitly tie your action back to the business or user outcome.',
+        `Mention one specific tool or method relevant to ${roleTitle} (e.g., ${state.careerGoal.requiredSkills.slice(0, 2).join(', ')}).`,
+      ],
+      improvedAnswer: `In my ${state.profile.branch || state.profile.academicStream} work for ${state.projects[0]?.title || 'a recent project'}, I approached this by first clarifying the core metric, cleaning the underlying inputs using ${state.skills[0]?.name || 'structured analysis'}, and validating the output with stakeholders. As a result, we turned raw data into a clear decision brief that directly supports what ${company} looks for in a ${roleTitle}.`,
+      feedback: `Good foundation (${score}/10). Use Situation → Action → Quantified Result to make your answer stand out for ${company}.`,
     },
   };
 }

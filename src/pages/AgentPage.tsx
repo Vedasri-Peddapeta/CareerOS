@@ -10,6 +10,7 @@ import {
 import { useCareer } from '../context/CareerContext';
 
 const STARTER_PROMPTS = [
+  'Should I pick Science, Commerce, or Humanities after Class 10?',
   'I want to become a data analyst.',
   'I have three months to prepare for internships.',
   'What should I learn next?',

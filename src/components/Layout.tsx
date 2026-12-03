@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { useCareer } from '../context/CareerContext';
+import { DEMO_PERSONAS } from '../data/demoStudent';
 import { FloatingAgentDrawer } from './FloatingAgentDrawer';
 
 const NAV_ITEMS = [
@@ -42,7 +43,7 @@ const MOBILE_BOTTOM_ITEMS = [
 
 export const Layout: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const { state, careerDNA, toastMessage, clearToast, signOut } = useCareer();
+  const { state, careerDNA, toastMessage, clearToast, signOut, switchDemoPersona } = useCareer();
   const location = useLocation();
 
   return (
@@ -82,6 +83,24 @@ export const Layout: React.FC = () => {
                 {state.mode === 'demo' ? 'Demo Mode Active' : 'Supabase Connected'}
               </span>
             </div>
+            {state.mode === 'demo' && (
+              <div className="mt-2.5 border-t border-[#8B7CF6]/20 pt-2">
+                <label className="block text-[10px] font-semibold uppercase tracking-wider text-[#64748B] mb-1">
+                  Switch Demo Journey
+                </label>
+                <select
+                  value={state.activeDemoPersonaId || 'ananya'}
+                  onChange={(e) => switchDemoPersona(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-[#172033]"
+                >
+                  {DEMO_PERSONAS.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.label} ({p.stageTag})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
         </div>
 

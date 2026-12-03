@@ -2,9 +2,17 @@ import React, { useState } from 'react';
 import { RefreshCw, Save, ShieldCheck, UserCog } from 'lucide-react';
 import { useCareer } from '../context/CareerContext';
 import { isSupabaseConfigured } from '../lib/supabase';
-import { AcademicStream, ExperienceLevel } from '../types/career';
+import { AcademicStream, EducationStage, ExperienceLevel } from '../types/career';
+
+const STAGES: EducationStage[] = [
+  'Class 10',
+  'Class 11-12 (Intermediate)',
+  'Undergraduate',
+  'Postgraduate',
+];
 
 const STREAMS: AcademicStream[] = [
+  'Undecided / Exploring',
   'Engineering',
   'Management',
   'Commerce',
@@ -17,6 +25,9 @@ export const ProfileSettingsPage: React.FC = () => {
   const { state, updateProfile, resetDemoData, startOnboardingFlow, signOut } = useCareer();
 
   const [fullName, setFullName] = useState(state.profile.fullName);
+  const [educationStage, setEducationStage] = useState<EducationStage>(
+    state.profile.educationStage || 'Undergraduate'
+  );
   const [college, setCollege] = useState(state.profile.college);
   const [degree, setDegree] = useState(state.profile.degree);
   const [academicStream, setAcademicStream] = useState<AcademicStream>(state.profile.academicStream);
@@ -32,6 +43,7 @@ export const ProfileSettingsPage: React.FC = () => {
     e.preventDefault();
     updateProfile({
       fullName: fullName.trim() || state.profile.fullName,
+      educationStage,
       college: college.trim(),
       degree: degree.trim(),
       academicStream,
@@ -93,6 +105,20 @@ export const ProfileSettingsPage: React.FC = () => {
                 onChange={(e) => setFullName(e.target.value)}
                 className="input-field"
               />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold">Education Stage</label>
+              <select
+                value={educationStage}
+                onChange={(e) => setEducationStage(e.target.value as EducationStage)}
+                className="input-field"
+              >
+                {STAGES.map((st) => (
+                  <option key={st} value={st}>
+                    {st}
+                  </option>
+                ))}
+              </select>
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold">College / University</label>

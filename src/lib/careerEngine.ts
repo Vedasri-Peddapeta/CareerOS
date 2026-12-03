@@ -3,6 +3,8 @@ import {
   CURATED_LEARNING_RESOURCES,
 } from '../data/careerCatalog';
 import {
+  AptitudeResult,
+  AcademicStream,
   CareerDNA,
   CareerGapRadarData,
   CareerGoal,
@@ -13,6 +15,7 @@ import {
   InternshipListing,
   LearningResource,
   Opportunity,
+  PivotSimulationResult,
   RoadmapTask,
   StudentProfile,
   StudentSkill,
@@ -572,4 +575,114 @@ export function computeOpportunityMatch(
     ? `Matches your ${matched.slice(0, 2).join(' & ')} skills and ${state.profile.academicStream} background.`
     : `Open to ${state.profile.academicStream} students exploring ${opp.category.toLowerCase()} experiences.`;
   return { score, reason };
+}
+
+export function simulateCareerPivot(
+  targetTitle: string,
+  state: CareerOSState
+): PivotSimulationResult {
+  const blueprint =
+    CAREER_BLUEPRINTS.find((b) => b.title === targetTitle) || CAREER_BLUEPRINTS[0];
+
+  const transferableSkills = blueprint.requiredSkills.filter((req) =>
+    state.skills.some(
+      (s) =>
+        skillsMatch(s.name, req) &&
+        (s.status === 'known' || s.status === 'completed' || s.status === 'in_progress')
+    )
+  );
+  const newSkillGaps = blueprint.requiredSkills.filter(
+    (req) => !transferableSkills.includes(req)
+  );
+
+  const weeklyHours = Math.max(4, state.profile.weeklyLearningHours || 8);
+  const estimatedHours = newSkillGaps.length * 8 + 10; // ~8h per new skill + 10h flagship project
+  const estimatedWeeks = Math.max(3, Math.ceil(estimatedHours / weeklyHours));
+
+  const streamBonus =
+    state.profile.academicStream === 'Undecided / Exploring' ||
+    blueprint.suitableStreams.includes(state.profile.academicStream)
+      ? 24
+      : 10;
+  const overlapScore = Math.round(
+    (transferableSkills.length / Math.max(1, blueprint.requiredSkills.length)) * 65
+  );
+  const projectedMatchScore = Math.min(96, Math.max(48, overlapScore + streamBonus + 12));
+
+  const summary = transferableSkills.length
+    ? `You keep ${transferableSkills.length} transferable strength(s) (${transferableSkills.join(', ')}) and only need to bridge ${newSkillGaps.length} new skill(s) at ${weeklyHours}h/week.`
+    : `This would be a fresh pivot requiring ${newSkillGaps.length} foundational skill(s) over ~${estimatedWeeks} weeks at ${weeklyHours}h/week.`;
+
+  return {
+    targetTitle: blueprint.title,
+    targetCategory: blueprint.category,
+    transferableSkills,
+    newSkillGaps,
+    estimatedWeeks,
+    projectedMatchScore,
+    summary,
+  };
+}
+
+const TRAIT_MAP: Record<
+  string,
+  { streams: AcademicStream[]; careers: string[]; blurb: string }
+> = {
+  Analytical: {
+    streams: ['Commerce', 'Science', 'Engineering'],
+    careers: ['Data & Decision Analyst', 'Financial & Valuation Analyst'],
+    blurb: 'You naturally break problems into patterns, metrics, and structured evidence.',
+  },
+  Builder: {
+    streams: ['Engineering', 'Interdisciplinary', 'Science'],
+    careers: ['Software & AI Application Engineer', 'Associate Product Manager'],
+    blurb: 'You learn fastest by making tangible tools, prototypes, and working systems.',
+  },
+  Communicator: {
+    streams: ['Arts & Humanities', 'Management', 'Interdisciplinary'],
+    careers: ['UX Researcher & Content Strategist', 'Associate Product Manager'],
+    blurb: 'You excel at understanding people, framing narratives, and synthesizing human insights.',
+  },
+  Strategist: {
+    streams: ['Management', 'Commerce', 'Interdisciplinary'],
+    careers: ['Strategy & Management Consultant', 'Associate Product Manager'],
+    blurb: 'You enjoy aligning teams, weighing trade-offs, and driving big-picture outcomes.',
+  },
+  Investigator: {
+    streams: ['Science', 'Arts & Humanities', 'Interdisciplinary'],
+    careers: ['Scientific & Biotech Data Associate', 'Policy, ESG & Impact Analyst'],
+    blurb: 'You thrive on deep inquiry, experiments, and solving societal or scientific questions.',
+  },
+};
+
+export function evaluateAptitudeQuiz(
+  traitsSelected: string[]
+): AptitudeResult {
+  const counts: Record<string, number> = {};
+  traitsSelected.forEach((t) => {
+    counts[t] = (counts[t] || 0) + 1;
+  });
+
+  const ranked = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  const dominantTrait = ranked[0]?.[0] || 'Analytical';
+  const secondaryTrait = ranked[1]?.[0] || (dominantTrait === 'Analytical' ? 'Builder' : 'Analytical');
+
+  const domInfo = TRAIT_MAP[dominantTrait] || TRAIT_MAP.Analytical;
+  const secInfo = TRAIT_MAP[secondaryTrait] || TRAIT_MAP.Builder;
+
+  const recommendedStreams = Array.from(
+    new Set([...domInfo.streams.slice(0, 2), secInfo.streams[0]])
+  );
+  const recommendedCareers = Array.from(
+    new Set([...domInfo.careers, secInfo.careers[0]])
+  );
+
+  return {
+    completedAt: new Date().toISOString(),
+    dominantTrait,
+    secondaryTrait,
+    recommendedStreams,
+    recommendedCareers,
+    summary: `Primary trait: ${dominantTrait} (${domInfo.blurb}) paired with ${secondaryTrait}.`,
+  };
 }

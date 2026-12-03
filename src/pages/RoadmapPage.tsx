@@ -1,14 +1,21 @@
 import React, { useMemo, useState } from 'react';
 import {
+  CalendarPlus,
   CheckCircle2,
   Circle,
   Clock,
+  Copy,
   LayoutList,
   Plus,
   RefreshCw,
   Trash2,
 } from 'lucide-react';
 import { useCareer } from '../context/CareerContext';
+import {
+  buildRoadmapICS,
+  buildRoadmapMarkdown,
+  downloadTextFile,
+} from '../lib/calendarExport';
 import { RoadmapTaskStatus, RoadmapTaskType } from '../types/career';
 
 export const RoadmapPage: React.FC = () => {
@@ -21,6 +28,7 @@ export const RoadmapPage: React.FC = () => {
   } = useCareer();
 
   const [filter, setFilter] = useState<'all' | RoadmapTaskStatus>('all');
+  const [copiedMd, setCopiedMd] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [newDesc, setNewDesc] = useState('');
@@ -73,6 +81,37 @@ export const RoadmapPage: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              const ics = buildRoadmapICS(state.roadmap, state.profile.fullName);
+              downloadTextFile('careeros-weekly-plan.ics', ics, 'text/calendar;charset=utf-8');
+            }}
+            className="btn-secondary text-xs"
+          >
+            <CalendarPlus className="h-3.5 w-3.5 text-[#6657D9]" />
+            Export Calendar (.ics)
+          </button>
+          <button
+            type="button"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(buildRoadmapMarkdown(state.roadmap));
+                setCopiedMd(true);
+                setTimeout(() => setCopiedMd(false), 2000);
+              } catch {
+                downloadTextFile(
+                  'careeros-roadmap.md',
+                  buildRoadmapMarkdown(state.roadmap),
+                  'text/markdown;charset=utf-8'
+                );
+              }
+            }}
+            className="btn-secondary text-xs"
+          >
+            <Copy className="h-3.5 w-3.5" />
+            {copiedMd ? 'Copied Markdown!' : 'Copy Study Plan'}
+          </button>
           <button
             type="button"
             onClick={() => regenerateRoadmap()}

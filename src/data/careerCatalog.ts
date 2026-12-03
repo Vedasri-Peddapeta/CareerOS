@@ -626,6 +626,134 @@ export const DEMO_INTERNSHIPS: InternshipListing[] = [
   },
 ];
 
+export interface StreamExplorerOption {
+  id: string;
+  streamName: string;
+  mappedStream: AcademicStream;
+  forStage: string;
+  coreSubjects: string[];
+  leadsToCareers: string[];
+  nextMilestones: string[];
+  summary: string;
+}
+
+export const STREAM_EXPLORER_PATHS: StreamExplorerOption[] = [
+  {
+    id: 'stream-mpc',
+    streamName: 'Science (MPC — Math, Physics, Computer Science)',
+    mappedStream: 'Engineering',
+    forStage: 'After Class 10 / Intermediate',
+    coreSubjects: ['Mathematics', 'Physics', 'Chemistry', 'Computer Science'],
+    leadsToCareers: ['Software & AI Application Engineer', 'Data & Decision Analyst', 'Associate Product Manager'],
+    nextMilestones: [
+      'Explore logic puzzles & introductory Python or web projects',
+      'Compare B.Tech / B.Sc Data Science / Integrated Dual Degrees',
+    ],
+    summary: 'Ideal if you enjoy analytical problem-solving, technology, quantitative reasoning, and building systems.',
+  },
+  {
+    id: 'stream-bipc',
+    streamName: 'Science (BiPC — Biology, Biotech & Life Sciences)',
+    mappedStream: 'Science',
+    forStage: 'After Class 10 / Intermediate',
+    coreSubjects: ['Biology', 'Chemistry', 'Biotechnology', 'Statistics'],
+    leadsToCareers: ['Scientific & Biotech Data Associate', 'Policy, ESG & Impact Analyst', 'Data & Decision Analyst'],
+    nextMilestones: [
+      'Explore healthcare informatics, clinical research, or environmental data',
+      'Build comfort with applied statistics & experimental design',
+    ],
+    summary: 'Opens medicine, biotechnology, environmental science, and computational health research.',
+  },
+  {
+    id: 'stream-commerce',
+    streamName: 'Commerce & Economics (Accountancy, Business, Math/Stats)',
+    mappedStream: 'Commerce',
+    forStage: 'After Class 10 / Intermediate',
+    coreSubjects: ['Accountancy', 'Economics', 'Business Studies', 'Applied Mathematics'],
+    leadsToCareers: ['Financial & Valuation Analyst', 'Data & Decision Analyst', 'Strategy & Management Consultant'],
+    nextMilestones: [
+      'Keep Applied Math or Statistics alongside Commerce for analytics/FinTech flexibility',
+      'Practice spreadsheet modeling and business case teardowns',
+    ],
+    summary: 'Best for students curious about markets, finance, business strategy, and quantitative decision-making.',
+  },
+  {
+    id: 'stream-arts',
+    streamName: 'Arts, Humanities & Design (Psychology, Policy, Media)',
+    mappedStream: 'Arts & Humanities',
+    forStage: 'After Class 10 / Intermediate',
+    coreSubjects: ['Psychology', 'Political Science / Economics', 'Sociology', 'Design & Media'],
+    leadsToCareers: ['UX Researcher & Content Strategist', 'Policy, ESG & Impact Analyst', 'Associate Product Manager'],
+    nextMilestones: [
+      'Conduct a mini user-interview or civic survey study in your school/community',
+      'Combine strong writing with visual wireframing or data storytelling',
+    ],
+    summary: 'Perfect if you love understanding human behavior, communication, design, society, and public policy.',
+  },
+];
+
+export interface AptitudeQuestion {
+  id: string;
+  question: string;
+  options: Array<{
+    label: string;
+    trait: 'Analytical' | 'Builder' | 'Communicator' | 'Strategist' | 'Investigator';
+  }>;
+}
+
+export const APTITUDE_QUESTIONS: AptitudeQuestion[] = [
+  {
+    id: 'apt-1',
+    question: 'When a school event or project goes wrong, what do you naturally do first?',
+    options: [
+      { label: 'Look at numbers, schedules, or patterns to find the bottleneck', trait: 'Analytical' },
+      { label: 'Jump in to build a quick tool, prototype, or checklist fix', trait: 'Builder' },
+      { label: 'Talk to teammates & participants to understand how they feel', trait: 'Communicator' },
+      { label: 'Step back, re-prioritize the plan, and assign clear owners', trait: 'Strategist' },
+    ],
+  },
+  {
+    id: 'apt-2',
+    question: 'Which kind of homework or weekend activity feels most energizing?',
+    options: [
+      { label: 'Solving math puzzles, spreadsheets, or spotting hidden trends', trait: 'Analytical' },
+      { label: 'Designing/coding an app, circuit, or interactive visual', trait: 'Builder' },
+      { label: 'Writing stories, debating ideas, or interviewing people', trait: 'Communicator' },
+      { label: 'Researching science, health, climate, or how society works', trait: 'Investigator' },
+    ],
+  },
+  {
+    id: 'apt-3',
+    question: 'In a 4-person competition team, which role would you pick?',
+    options: [
+      { label: 'Research & Data Lead — verify facts, metrics, and charts', trait: 'Analytical' },
+      { label: 'Product / Tech Builder — turn the idea into a working demo', trait: 'Builder' },
+      { label: 'Pitch & Design Lead — craft the story and user experience', trait: 'Communicator' },
+      { label: 'Team Captain & Strategist — define the problem and scope', trait: 'Strategist' },
+    ],
+  },
+  {
+    id: 'apt-4',
+    question: 'What kind of impact excites you most in a future career?',
+    options: [
+      { label: 'Helping organizations make smarter decisions using evidence', trait: 'Analytical' },
+      { label: 'Creating digital products or engineering solutions people use daily', trait: 'Builder' },
+      { label: 'Shaping policy, science, or sustainable real-world change', trait: 'Investigator' },
+      { label: 'Leading teams, launching ventures, or advising businesses', trait: 'Strategist' },
+    ],
+  },
+  {
+    id: 'apt-5',
+    question: 'How do you prefer learning something unfamiliar?',
+    options: [
+      { label: 'Practice with real datasets, examples, and step-by-step logic', trait: 'Analytical' },
+      { label: 'Tinker hands-on and build something small immediately', trait: 'Builder' },
+      { label: 'Discuss concepts with others and summarize in plain language', trait: 'Communicator' },
+      { label: 'Read deeply, run experiments, and question assumptions', trait: 'Investigator' },
+    ],
+  },
+];
+
 export function buildDefaultRecommendations(): CareerRecommendation[] {
   return CAREER_BLUEPRINTS.map((bp, idx) => ({
     id: `rec-${idx + 1}`,

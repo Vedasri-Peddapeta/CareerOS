@@ -1,4 +1,11 @@
+export type EducationStage =
+  | 'Class 10'
+  | 'Class 11-12 (Intermediate)'
+  | 'Undergraduate'
+  | 'Postgraduate';
+
 export type AcademicStream =
+  | 'Undecided / Exploring'
   | 'Engineering'
   | 'Management'
   | 'Commerce'
@@ -10,10 +17,20 @@ export type ExperienceLevel = 'Beginner' | 'Exploring' | 'Intermediate' | 'Advan
 
 export type SkillStatus = 'known' | 'in_progress' | 'target' | 'completed';
 
+export interface AptitudeResult {
+  completedAt: string;
+  dominantTrait: string;
+  secondaryTrait: string;
+  recommendedStreams: AcademicStream[];
+  recommendedCareers: string[];
+  summary: string;
+}
+
 export interface StudentProfile {
   id: string;
   email: string;
   fullName: string;
+  educationStage: EducationStage;
   college: string;
   degree: string;
   academicStream: AcademicStream;
@@ -28,6 +45,7 @@ export interface StudentProfile {
   onboardingCompleted: boolean;
   interests: string[];
   preferredCareerPaths: string[];
+  aptitudeResult?: AptitudeResult;
 }
 
 export interface StudentSkill {
@@ -250,6 +268,24 @@ export interface DailyPriorityAction {
   estimatedMinutes: number;
 }
 
+export interface PivotSimulationResult {
+  targetTitle: string;
+  targetCategory: string;
+  transferableSkills: string[];
+  newSkillGaps: string[];
+  estimatedWeeks: number;
+  projectedMatchScore: number;
+  summary: string;
+}
+
+export interface InterviewEvaluation {
+  score: number;
+  strengths: string[];
+  missingSignal: string[];
+  improvedAnswer: string;
+  feedback: string;
+}
+
 export type ProposedAgentActionType =
   | 'add_roadmap_task'
   | 'add_target_skill'
@@ -277,6 +313,7 @@ export interface AgentMessage {
 
 export interface CareerOSState {
   mode: 'demo' | 'supabase';
+  activeDemoPersonaId?: string;
   authenticated: boolean;
   profile: StudentProfile;
   skills: StudentSkill[];

@@ -2,9 +2,17 @@ import React, { useState } from 'react';
 import { ArrowLeft, ArrowRight, CheckCircle2, Dna, Plus, Sparkles, X } from 'lucide-react';
 import { CAREER_BLUEPRINTS } from '../data/careerCatalog';
 import { useCareer } from '../context/CareerContext';
-import { AcademicStream, ExperienceLevel } from '../types/career';
+import { AcademicStream, EducationStage, ExperienceLevel } from '../types/career';
+
+const EDUCATION_STAGES: EducationStage[] = [
+  'Class 10',
+  'Class 11-12 (Intermediate)',
+  'Undergraduate',
+  'Postgraduate',
+];
 
 const STREAMS: AcademicStream[] = [
+  'Undecided / Exploring',
   'Engineering',
   'Management',
   'Commerce',
@@ -13,10 +21,17 @@ const STREAMS: AcademicStream[] = [
   'Interdisciplinary',
 ];
 
-const YEARS = ['1st Year', '2nd Year', '3rd Year', '4th Year', 'Postgraduate'];
+const YEARS_BY_STAGE: Record<EducationStage, string[]> = {
+  'Class 10': ['Class 10'],
+  'Class 11-12 (Intermediate)': ['Class 11', 'Class 12'],
+  Undergraduate: ['1st Year', '2nd Year', '3rd Year', '4th Year'],
+  Postgraduate: ['1st Year PG', '2nd Year PG'],
+};
+
 const LEVELS: ExperienceLevel[] = ['Beginner', 'Exploring', 'Intermediate', 'Advanced'];
 
 const STREAM_SKILL_PRESETS: Record<AcademicStream, string[]> = {
+  'Undecided / Exploring': ['Business Storytelling', 'Excel / Spreadsheets', 'User Research', 'Product Discovery', 'SQL', 'Data Visualization'],
   Engineering: ['TypeScript / JavaScript', 'React & Frontend', 'SQL', 'Python or R', 'Git & Testing', 'APIs & Databases'],
   Management: ['Excel / Spreadsheets', 'Business Storytelling', 'Product Discovery', 'Market Research', 'User Research', 'Stakeholder Communication'],
   Commerce: ['Excel / Spreadsheets', 'Financial Modeling', 'Accounting Fundamentals', 'SQL', 'Data Visualization', 'Business Storytelling'],
@@ -54,6 +69,9 @@ export const OnboardingWizardPage: React.FC = () => {
   // Step 1: Personal
   const [fullName, setFullName] = useState(state.profile.fullName || '');
   const [email, setEmail] = useState(state.profile.email || '');
+  const [educationStage, setEducationStage] = useState<EducationStage>(
+    state.profile.educationStage || 'Undergraduate'
+  );
   const [college, setCollege] = useState(state.profile.college || '');
   const [degree, setDegree] = useState(state.profile.degree || '');
   const [academicStream, setAcademicStream] = useState<AcademicStream>(state.profile.academicStream);
@@ -81,11 +99,18 @@ export const OnboardingWizardPage: React.FC = () => {
     setList(list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);
   };
 
+  const isSchoolStage =
+    educationStage === 'Class 10' || educationStage === 'Class 11-12 (Intermediate)';
+
   const handleNext = () => {
     setError(null);
     if (step === 1) {
-      if (!fullName.trim() || !college.trim() || !degree.trim()) {
-        setError('Please complete your name, college, and degree to tailor recommendations.');
+      if (!fullName.trim() || (!isSchoolStage && (!college.trim() || !degree.trim()))) {
+        setError(
+          isSchoolStage
+            ? 'Please enter your full name to personalize your stream & career explorer.'
+            : 'Please complete your name, college, and degree to tailor recommendations.'
+        );
         return;
       }
       setStep(2);
@@ -103,6 +128,7 @@ export const OnboardingWizardPage: React.FC = () => {
     completeOnboarding({
       fullName,
       email,
+      educationStage,
       college,
       degree,
       academicStream,
@@ -140,7 +166,7 @@ export const OnboardingWizardPage: React.FC = () => {
             </div>
           </div>
 
-          <button type="button" onClick={enterDemoMode} className="btn-ghost text-xs">
+          <button type="button" onClick={() => enterDemoMode('ananya')} className="btn-ghost text-xs">
             Skip to Demo Profile
           </button>
         </div>
@@ -204,23 +230,56 @@ export const OnboardingWizardPage: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold">College / University *</label>
+                  <label className="mb-1.5 block text-xs font-semibold">Education Stage</label>
+                  <select
+                    className="input-field"
+                    value={educationStage}
+                    onChange={(e) => {
+                      const nextStage = e.target.value as EducationStage;
+                      setEducationStage(nextStage);
+                      setCurrentYear(YEARS_BY_STAGE[nextStage][0]);
+                      if (nextStage === 'Class 10') {
+                        setAcademicStream('Undecided / Exploring');
+                      }
+                    }}
+                  >
+                    {EDUCATION_STAGES.map((st) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold">
+                    {isSchoolStage ? 'School / Junior College' : 'College / University *'}
+                  </label>
                   <input
                     type="text"
                     className="input-field"
                     value={college}
                     onChange={(e) => setCollege(e.target.value)}
-                    placeholder="e.g., Delhi University / NIT / NMIMS"
+                    placeholder={
+                      isSchoolStage
+                        ? 'e.g., Kendriya Vidyalaya / Junior College'
+                        : 'e.g., Delhi University / NIT / NMIMS'
+                    }
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold">Degree *</label>
+                  <label className="mb-1.5 block text-xs font-semibold">
+                    {isSchoolStage ? 'Current Board / Track (Optional)' : 'Degree *'}
+                  </label>
                   <input
                     type="text"
                     className="input-field"
                     value={degree}
                     onChange={(e) => setDegree(e.target.value)}
-                    placeholder="e.g., B.A. Economics / B.Tech / BBA / B.Sc"
+                    placeholder={
+                      isSchoolStage
+                        ? 'e.g., CBSE Class 10 / State Intermediate'
+                        : 'e.g., B.A. Economics / B.Tech / BBA / B.Sc'
+                    }
                   />
                 </div>
                 <div>
@@ -248,13 +307,13 @@ export const OnboardingWizardPage: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold">Current Year</label>
+                  <label className="mb-1.5 block text-xs font-semibold">Current Year / Class</label>
                   <select
                     className="input-field"
                     value={currentYear}
                     onChange={(e) => setCurrentYear(e.target.value)}
                   >
-                    {YEARS.map((y) => (
+                    {YEARS_BY_STAGE[educationStage].map((y) => (
                       <option key={y} value={y}>
                         {y}
                       </option>
