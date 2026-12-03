@@ -7,14 +7,13 @@ dist-ssr/
 
 # Environment Variables (never commit real secrets)
 .env
+.env.local
 .env.*
 !.env.example
 
 # Vercel & Editor / OS Files
+.vercel
 .vercel/
 .DS_Store
 Thumbs.db
 *.log
-
-.vercel
-.env*
