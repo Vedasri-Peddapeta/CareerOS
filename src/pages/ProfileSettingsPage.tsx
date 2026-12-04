@@ -22,7 +22,16 @@ const STREAMS: AcademicStream[] = [
 ];
 
 export const ProfileSettingsPage: React.FC = () => {
-  const { state, updateProfile, resetDemoData, startOnboardingFlow, signOut } = useCareer();
+  const {
+    state,
+    updateProfile,
+    resetDemoData,
+    startOnboardingFlow,
+    signOut,
+    syncStatus,
+    syncError,
+    syncNow,
+  } = useCareer();
 
   const [fullName, setFullName] = useState(state.profile.fullName);
   const [educationStage, setEducationStage] = useState<EducationStage>(
@@ -232,9 +241,29 @@ export const ProfileSettingsPage: React.FC = () => {
 
             <div className="rounded-xl bg-[#F8FAFC] p-3 text-xs space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-[#64748B]">Persistence Mode</span>
+                <span className="text-[#64748B]">Active Session Mode</span>
                 <span className="font-bold text-[#172033]">
-                  {isSupabaseConfigured ? 'Supabase PostgreSQL' : 'Local Demo Storage'}
+                  {state.mode === 'supabase' ? 'Supabase User' : 'Local Demo Mode'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-[#64748B]">Supabase Auth Config</span>
+                <span className="font-bold text-[#172033]">
+                  {isSupabaseConfigured ? 'Connected' : 'Not Configured'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-[#64748B]">Postgres Table Sync</span>
+                <span
+                  className={`font-bold capitalize ${
+                    syncStatus === 'synced'
+                      ? 'text-emerald-600'
+                      : syncStatus === 'error'
+                      ? 'text-rose-600'
+                      : 'text-[#6657D9]'
+                  }`}
+                >
+                  {state.mode === 'supabase' ? syncStatus : 'Local Only (Demo)'}
                 </span>
               </div>
               <div className="flex items-center justify-between">
@@ -242,6 +271,32 @@ export const ProfileSettingsPage: React.FC = () => {
                 <span className="font-bold text-[#6657D9]">/api/ai (Serverless)</span>
               </div>
             </div>
+
+            {state.mode === 'supabase' ? (
+              <div className="space-y-2">
+                {syncError && (
+                  <div className="rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-[11px] text-rose-700">
+                    <strong>DB Sync Error:</strong> {syncError}. Make sure you ran{' '}
+                    <code>supabase/migrations/001_initial_schema.sql</code> in Supabase SQL Editor.
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => syncNow()}
+                  disabled={syncStatus === 'syncing'}
+                  className="btn-secondary w-full py-2 text-xs"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${syncStatus === 'syncing' ? 'animate-spin' : ''}`} />
+                  {syncStatus === 'syncing' ? 'Syncing to Supabase...' : 'Sync Workspace to Supabase Now'}
+                </button>
+              </div>
+            ) : (
+              <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-2.5 text-[11px] text-amber-900">
+                You are currently in <strong>Demo Mode</strong>, which saves in your browser so demo
+                clicks don’t overwrite real database records. Sign out and{' '}
+                <strong>Sign up / Login</strong> with a real account to persist into Supabase tables.
+              </div>
+            )}
 
             <p className="text-[11px] leading-relaxed text-[#64748B]">
               API keys (like <code className="text-[#172033]">GEMINI_API_KEY</code> and Supabase

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CAREER_BLUEPRINTS,
   PROJECT_TEMPLATES,
@@ -15,6 +15,10 @@ import {
   skillsMatch,
 } from '../lib/careerEngine';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import {
+  loadStudentWorkspaceFromSupabase,
+  syncStudentWorkspaceToSupabase,
+} from '../lib/supabaseSync';
 import {
   AchievementItem,
   ApplicationStatus,
@@ -63,6 +67,9 @@ interface CareerContextValue {
   careerGapRadar: CareerGapRadarData;
   dailyPriorities: DailyPriorityAction[];
   authLoading: boolean;
+  syncStatus: 'idle' | 'syncing' | 'synced' | 'error';
+  syncError: string | null;
+  syncNow: () => Promise<void>;
   toastMessage: string | null;
   clearToast: () => void;
   // Auth & Onboarding
@@ -143,7 +150,10 @@ export const CareerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [state, setState] = useState<CareerOSState>(loadInitialState);
   const [authLoading, setAuthLoading] = useState(false);
   const [agentBusy, setAgentBusy] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'synced' | 'error'>('idle');
+  const [syncError, setSyncError] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const skipNextSyncRef = useRef(false);
 
   const notify = (msg: string) => {
     setToastMessage(msg);
@@ -163,49 +173,89 @@ export const CareerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
   }, [state]);
 
+  const syncNow = useCallback(async (overrideState?: CareerOSState) => {
+    const target = overrideState || state;
+    if (!supabase || target.mode !== 'supabase' || !target.authenticated) return;
+    setSyncStatus('syncing');
+    setSyncError(null);
+    const res = await syncStudentWorkspaceToSupabase(target.profile.id, target);
+    if (res.ok) {
+      setSyncStatus('synced');
+      setSyncError(null);
+    } else {
+      setSyncStatus('error');
+      setSyncError(res.error || 'Failed to sync to Supabase tables.');
+    }
+  }, [state]);
+
+  // Debounced auto-sync whenever an authenticated Supabase user's workspace changes
+  useEffect(() => {
+    if (
+      !supabase ||
+      state.mode !== 'supabase' ||
+      !state.authenticated ||
+      !state.profile.onboardingCompleted
+    ) {
+      return;
+    }
+    if (skipNextSyncRef.current) {
+      skipNextSyncRef.current = false;
+      return;
+    }
+    const timer = setTimeout(() => {
+      syncNow(state);
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [state, syncNow]);
+
+  // Hydrate full student workspace from Supabase PostgreSQL on session load / sign-in
+  const hydrateSupabaseUser = useCallback(async (user: {
+    id: string;
+    email?: string;
+    user_metadata?: Record<string, unknown>;
+  }) => {
+    setAuthLoading(true);
+    const fullName =
+      typeof user.user_metadata?.full_name === 'string' ? user.user_metadata.full_name : '';
+    const loaded = await loadStudentWorkspaceFromSupabase(
+      user.id,
+      user.email || '',
+      fullName
+    );
+    skipNextSyncRef.current = true;
+    setState(loaded.state);
+    if (loaded.error) {
+      setSyncStatus('error');
+      setSyncError(loaded.error);
+    } else if (loaded.hasRemoteProfile) {
+      setSyncStatus('synced');
+      setSyncError(null);
+    } else {
+      setSyncStatus('idle');
+      setSyncError(null);
+    }
+    setAuthLoading(false);
+  }, []);
+
   // Listen to Supabase auth state if configured
   useEffect(() => {
     if (!supabase) return;
     supabase.auth.getSession().then(({ data }) => {
       if (data.session?.user) {
-        const user = data.session.user;
-        setState((prev) => ({
-          ...prev,
-          mode: 'supabase',
-          authenticated: true,
-          profile: {
-            ...prev.profile,
-            id: user.id,
-            email: user.email || prev.profile.email,
-            fullName:
-              (user.user_metadata?.full_name as string | undefined) || prev.profile.fullName,
-          },
-        }));
+        hydrateSupabaseUser(data.session.user);
       }
     });
 
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session?.user) {
-        const user = session.user;
-        setState((prev) => ({
-          ...prev,
-          mode: 'supabase',
-          authenticated: true,
-          profile: {
-            ...prev.profile,
-            id: user.id,
-            email: user.email || prev.profile.email,
-            fullName:
-              (user.user_metadata?.full_name as string | undefined) || prev.profile.fullName,
-          },
-        }));
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_IN' && session?.user) {
+        hydrateSupabaseUser(session.user);
       }
     });
 
     return () => {
       listener.subscription.unsubscribe();
     };
-  }, []);
+  }, [hydrateSupabaseUser]);
 
   const careerDNA = useMemo(() => computeCareerDNA(state), [state]);
   const careerGapRadar = useMemo(() => computeCareerGapRadar(state), [state]);
@@ -234,14 +284,15 @@ export const CareerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     notify(`Aptitude profile saved: ${result.dominantTrait} + ${result.secondaryTrait}.`);
   };
 
-  const startOnboardingFlow = (prefill?: { fullName?: string; email?: string }) => {
+  const startOnboardingFlow = (prefill?: { fullName?: string; email?: string; userId?: string; forceSupabase?: boolean }) => {
     const base = createInitialDemoState();
-    setState({
+    setState((prev) => ({
       ...base,
       authenticated: true,
-      mode: isSupabaseConfigured ? base.mode : 'demo',
+      mode: prefill?.forceSupabase || prev.mode === 'supabase' ? 'supabase' : 'demo',
       profile: {
         ...base.profile,
+        id: prefill?.userId || (prev.mode === 'supabase' ? prev.profile.id : base.profile.id),
         fullName: prefill?.fullName || '',
         email: prefill?.email || '',
         college: '',
@@ -251,7 +302,7 @@ export const CareerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         interests: [],
         preferredCareerPaths: [],
       },
-    });
+    }));
   };
 
   const completeOnboarding = (payload: OnboardingPayload) => {
@@ -381,10 +432,17 @@ export const CareerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       return {};
     }
     setAuthLoading(true);
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    setAuthLoading(false);
-    if (error) return { error: error.message };
-    notify('Signed in successfully.');
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) {
+      setAuthLoading(false);
+      return { error: error.message };
+    }
+    if (data.user) {
+      await hydrateSupabaseUser(data.user);
+    } else {
+      setAuthLoading(false);
+    }
+    notify('Signed in and workspace synced from Supabase.');
     return {};
   };
 
@@ -395,14 +453,26 @@ export const CareerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       return {};
     }
     setAuthLoading(true);
-    const { error } = await supabase.auth.signUp({
+    const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: { data: { full_name: fullName } },
     });
     setAuthLoading(false);
     if (error) return { error: error.message };
-    startOnboardingFlow({ email, fullName });
+    if (!data.session) {
+      return {
+        error:
+          'Account created! Check your email to confirm (or disable "Confirm email" in Supabase Auth → Providers → Email for instant login).',
+      };
+    }
+    startOnboardingFlow({
+      email,
+      fullName,
+      userId: data.user?.id,
+      forceSupabase: true,
+    });
+    notify('Account created — complete onboarding to save your Career DNA to Supabase!');
     return {};
   };
 
@@ -426,6 +496,8 @@ export const CareerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     if (supabase) {
       await supabase.auth.signOut();
     }
+    setSyncStatus('idle');
+    setSyncError(null);
     setState((prev) => ({ ...prev, authenticated: false }));
     notify('Signed out of CareerOS.');
   };
@@ -1057,6 +1129,9 @@ export const CareerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         careerGapRadar,
         dailyPriorities,
         authLoading,
+        syncStatus,
+        syncError,
+        syncNow: () => syncNow(),
         toastMessage,
         clearToast: () => setToastMessage(null),
         enterDemoMode,
