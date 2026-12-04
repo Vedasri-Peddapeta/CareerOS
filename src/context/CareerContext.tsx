@@ -14,7 +14,7 @@ import {
   recomputeRecommendations,
   skillsMatch,
 } from '../lib/careerEngine';
-import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { supabase } from '../lib/supabase';
 import {
   loadStudentWorkspaceFromSupabase,
   syncStudentWorkspaceToSupabase,
